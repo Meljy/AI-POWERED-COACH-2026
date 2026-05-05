@@ -42,6 +42,7 @@ class SpeechSessionPersistenceService {
     final pitchScore = (analysis['pitchScore'] as num?)?.toInt() ?? 0;
     final paceScore = (analysis['paceScore'] as num?)?.toInt() ?? 0;
     final clarityScore = (analysis['clarityScore'] as num?)?.toInt() ?? 0;
+    final structureScore = (analysis['structureScore'] as num?)?.toInt() ?? 0;
     final paceLabel = (analysis['paceLabel'] as String?) ?? '';
 
     await sessionRef.set({
@@ -58,6 +59,7 @@ class SpeechSessionPersistenceService {
       'pitchScore': pitchScore,
       'paceScore': paceScore,
       'clarityScore': clarityScore,
+      'structureScore': structureScore,
       'paceLabel': paceLabel,
       'createdAt': createdAt,
     });
@@ -78,6 +80,7 @@ class SpeechSessionPersistenceService {
           'pitchScore': pitchScore,
           'paceScore': paceScore,
           'clarityScore': clarityScore,
+          'structureScore': structureScore,
           'coherenceScore': analysis['coherenceScore'],
           'relevanceScore': analysis['relevanceScore'],
           'grammarScore': analysis['grammarScore'],
@@ -145,6 +148,7 @@ class SpeechSessionPersistenceService {
   }) {
     final wordsPerMinute = (analysis['wordsPerMinute'] as num?)?.toInt() ?? 0;
     final fillerWords = (analysis['fillerWords'] as num?)?.toInt() ?? 0;
+    final structure = (analysis['structureScore'] as num?)?.toInt() ?? 0;
     final coherence = (analysis['coherenceScore'] as num?)?.toInt() ?? 0;
     final grammar = (analysis['grammarScore'] as num?)?.toInt() ?? 0;
     final contentScore = (analysis['contentScore'] as num?)?.toInt() ?? 0;
@@ -191,6 +195,20 @@ class SpeechSessionPersistenceService {
           'Replace filler words with silent pauses.',
           'Mark filler words from transcript review.',
           'Practice key answers twice before recording.',
+        ],
+      });
+    }
+
+    if (structure < 75) {
+      items.add({
+        'category': 'structure',
+        'priority': 'high',
+        'title': 'Organize Speech Structure',
+        'message': 'Your speech needs a clearer opening, body, and closing.',
+        'actionSteps': const [
+          'Begin with one sentence that introduces the topic.',
+          'Give 2-3 body points with examples.',
+          'End with a short conclusion or takeaway.',
         ],
       });
     }

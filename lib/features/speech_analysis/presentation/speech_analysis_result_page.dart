@@ -29,6 +29,7 @@ class SpeechAnalysisResultPage extends StatelessWidget {
                 ((deliveryScore + confidence) / 2).round())
             .clamp(0, 100)
             .toInt();
+    final structureScore = (result['structureScore'] as num?)?.toInt() ?? 0;
     final coherenceScore = (result['coherenceScore'] as num?)?.toInt() ?? 0;
     final relevanceScore = (result['relevanceScore'] as num?)?.toInt() ?? 0;
     final grammarScore = (result['grammarScore'] as num?)?.toInt() ?? 0;
@@ -116,33 +117,31 @@ class SpeechAnalysisResultPage extends StatelessWidget {
                 ).textTheme.bodySmall?.copyWith(color: const Color(0xFF5A7792)),
               ),
               const SizedBox(height: 10),
-              GridView.count(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                crossAxisCount: 2,
-                childAspectRatio: 1.8,
-                mainAxisSpacing: 10,
-                crossAxisSpacing: 10,
-                children: [
-                  _AssessmentMetricCard(
+              _ReviewMetricList(
+                items: [
+                  _ReviewMetricItem(
                     label: 'Tone',
                     score: toneScore,
                     icon: Icons.record_voice_over_outlined,
+                    description: _toneReview(toneScore),
                   ),
-                  _AssessmentMetricCard(
+                  _ReviewMetricItem(
                     label: 'Pitch',
                     score: pitchScore,
                     icon: Icons.multitrack_audio_rounded,
+                    description: _pitchReview(pitchScore),
                   ),
-                  _AssessmentMetricCard(
+                  _ReviewMetricItem(
                     label: 'Pace',
                     score: paceScore,
                     icon: Icons.speed_rounded,
+                    description: _paceReview(wpm),
                   ),
-                  _AssessmentMetricCard(
+                  _ReviewMetricItem(
                     label: 'Clarity',
                     score: clarityScore,
                     icon: Icons.hearing_rounded,
+                    description: _clarityReview(clarityScore, fillerWords),
                   ),
                 ],
               ),
@@ -175,6 +174,13 @@ class SpeechAnalysisResultPage extends StatelessWidget {
                   fontWeight: FontWeight.w700,
                 ),
               ),
+              const SizedBox(height: 6),
+              Text(
+                'Evaluation of structure, coherence, relevance, grammar, and effectiveness, with suggestions for improvement.',
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: const Color(0xFF5A7792)),
+              ),
               const SizedBox(height: 10),
               GridView.count(
                 shrinkWrap: true,
@@ -184,6 +190,11 @@ class SpeechAnalysisResultPage extends StatelessWidget {
                 mainAxisSpacing: 10,
                 crossAxisSpacing: 10,
                 children: [
+                  _AssessmentMetricCard(
+                    label: 'Structure',
+                    score: structureScore,
+                    icon: Icons.view_agenda_outlined,
+                  ),
                   _AssessmentMetricCard(
                     label: 'Coherence',
                     score: coherenceScore,
@@ -336,6 +347,49 @@ class SpeechAnalysisResultPage extends StatelessWidget {
     }
     return wpm == 0 ? 0 : 50;
   }
+
+  static String _toneReview(int score) {
+    if (score >= 80) {
+      return 'Your tone reads as confident and focused.';
+    }
+    if (score >= 60) {
+      return 'Tone is understandable; use stronger opening and closing lines.';
+    }
+    return 'Tone needs more confidence and clearer intent.';
+  }
+
+  static String _pitchReview(int score) {
+    if (score >= 80) {
+      return 'Good emphasis cues and variation across sentences.';
+    }
+    if (score >= 60) {
+      return 'Add more emphasis on key words and pause before major ideas.';
+    }
+    return 'Pitch expression is limited; practice rising and falling emphasis.';
+  }
+
+  static String _paceReview(int wpm) {
+    if (wpm == 0) {
+      return 'No pace detected because no words were captured.';
+    }
+    if (wpm < 110) {
+      return 'Pace is slow; speak slightly faster to keep engagement.';
+    }
+    if (wpm > 160) {
+      return 'Pace is fast; slow down so words stay clear.';
+    }
+    return 'Pace is within the target speaking range.';
+  }
+
+  static String _clarityReview(int score, int fillerWords) {
+    if (score >= 80) {
+      return 'Clear phrasing with controlled pace and few distractions.';
+    }
+    if (fillerWords > 2) {
+      return 'Reduce filler words and use silent pauses for clearer delivery.';
+    }
+    return 'Use shorter complete sentences to improve clarity.';
+  }
 }
 
 class _DetectedFiller {
@@ -440,6 +494,120 @@ class _ScoreMetric extends StatelessWidget {
             style: Theme.of(context).textTheme.titleMedium?.copyWith(
               color: Colors.white,
               fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ReviewMetricItem {
+  const _ReviewMetricItem({
+    required this.label,
+    required this.score,
+    required this.icon,
+    required this.description,
+  });
+
+  final String label;
+  final int score;
+  final IconData icon;
+  final String description;
+}
+
+class _ReviewMetricList extends StatelessWidget {
+  const _ReviewMetricList({required this.items});
+
+  final List<_ReviewMetricItem> items;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: items.map((item) {
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: _ReviewMetricCard(item: item),
+        );
+      }).toList(),
+    );
+  }
+}
+
+class _ReviewMetricCard extends StatelessWidget {
+  const _ReviewMetricCard({required this.item});
+
+  final _ReviewMetricItem item;
+
+  @override
+  Widget build(BuildContext context) {
+    final progress = (item.score.clamp(0, 100)) / 100;
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFD0E4F8)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: const Color(0xFFE6F3FE),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(item.icon, size: 20, color: const Color(0xFF1A6FAF)),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        item.label,
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          color: const Color(0xFF123B5C),
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      '${item.score} / 100',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: const Color(0xFF1A6FAF),
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 7),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(999),
+                  child: LinearProgressIndicator(
+                    value: progress.toDouble(),
+                    minHeight: 6,
+                    backgroundColor: const Color(0xFFE7F1FA),
+                    valueColor: const AlwaysStoppedAnimation<Color>(
+                      Color(0xFF2A8BDC),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 7),
+                Text(
+                  item.description,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: const Color(0xFF4F6E88),
+                    height: 1.35,
+                  ),
+                ),
+              ],
             ),
           ),
         ],

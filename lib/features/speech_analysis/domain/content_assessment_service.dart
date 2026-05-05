@@ -1,5 +1,6 @@
 class ContentAssessmentResult {
   const ContentAssessmentResult({
+    required this.structureScore,
     required this.coherenceScore,
     required this.relevanceScore,
     required this.grammarScore,
@@ -9,6 +10,7 @@ class ContentAssessmentResult {
     required this.improvements,
   });
 
+  final int structureScore;
   final int coherenceScore;
   final int relevanceScore;
   final int grammarScore;
@@ -24,6 +26,7 @@ class ContentAssessmentService {
     final words = _splitWords(normalized);
     final sentences = _splitSentences(normalized);
 
+    final structureScore = _structureScore(normalized, words, sentences);
     final coherenceScore = _coherenceScore(normalized, sentences);
     final relevanceScore = _relevanceScore(normalized, topic);
     final grammarScore = _grammarScore(normalized, words);
@@ -32,14 +35,26 @@ class ContentAssessmentService {
       sentences.length,
     );
     final contentScore =
-        ((coherenceScore + relevanceScore + grammarScore + effectivenessScore) /
-                4)
+        ((structureScore +
+                    coherenceScore +
+                    relevanceScore +
+                    grammarScore +
+                    effectivenessScore) /
+                5)
             .round()
             .clamp(0, 100)
             .toInt();
 
     final strengths = <String>[];
     final improvements = <String>[];
+
+    if (structureScore >= 75) {
+      strengths.add('Your speech has a clear structure from start to finish.');
+    } else {
+      improvements.add(
+        'Use an opening, 2-3 body points, and a closing sentence to strengthen structure.',
+      );
+    }
 
     if (coherenceScore >= 75) {
       strengths.add('Your ideas are arranged in a logical flow.');
@@ -83,6 +98,7 @@ class ContentAssessmentService {
     }
 
     return ContentAssessmentResult(
+      structureScore: structureScore,
       coherenceScore: coherenceScore,
       relevanceScore: relevanceScore,
       grammarScore: grammarScore,
@@ -91,6 +107,47 @@ class ContentAssessmentService {
       strengths: strengths,
       improvements: improvements,
     );
+  }
+
+  int _structureScore(
+    String transcript,
+    List<String> words,
+    List<String> sentences,
+  ) {
+    if (transcript.isEmpty) return 0;
+
+    final lower = transcript.toLowerCase();
+    final hasOpening = RegExp(
+      r'\b(hello|good morning|good afternoon|today|i will|my topic|first|to start|introduction)\b',
+    ).hasMatch(lower);
+    final hasBodyCue = RegExp(
+      r'\b(next|second|because|for example|also|another|main point|in addition)\b',
+    ).hasMatch(lower);
+    final hasClosing = RegExp(
+      r'\b(finally|in conclusion|to conclude|therefore|overall|to summarize|thank you)\b',
+    ).hasMatch(lower);
+
+    var score = 25;
+    if (sentences.length >= 2) {
+      score += 15;
+    }
+    if (sentences.length >= 3) {
+      score += 10;
+    }
+    if (words.length >= 35) {
+      score += 10;
+    }
+    if (hasOpening) {
+      score += 15;
+    }
+    if (hasBodyCue) {
+      score += 15;
+    }
+    if (hasClosing) {
+      score += 15;
+    }
+
+    return score.clamp(0, 100).toInt();
   }
 
   int _coherenceScore(String transcript, List<String> sentences) {

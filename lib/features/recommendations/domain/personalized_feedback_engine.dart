@@ -101,6 +101,11 @@ class PersonalizedFeedbackEngine {
           .map((e) => (e['clarityScore'] as num?)?.toDouble() ?? 0)
           .toList(),
     );
+    final avgStructure = _average(
+      sessions
+          .map((e) => (e['structureScore'] as num?)?.toDouble() ?? 0)
+          .toList(),
+    );
     final avgCoherence = _average(
       sessions
           .map((e) => (e['coherenceScore'] as num?)?.toDouble() ?? 0)
@@ -187,6 +192,28 @@ class PersonalizedFeedbackEngine {
           ],
         ),
       );
+    }
+
+    if (avgStructure > 0) {
+      if (avgStructure >= 75) {
+        strengths.add('Your speech structure is clear and organized.');
+      } else {
+        focusAreas.add('Organize content with opening, body, and closing.');
+        recommendations.add(
+          const PersonalizedRecommendation(
+            category: 'structure',
+            priority: 'high',
+            title: 'Speech Structure Routine',
+            message:
+                'A clearer structure will make your message easier to follow.',
+            actionSteps: [
+              'Open by naming your topic.',
+              'Give 2-3 body points with examples.',
+              'Close with one takeaway sentence.',
+            ],
+          ),
+        );
+      }
     }
 
     if (avgCoherence >= 75) {

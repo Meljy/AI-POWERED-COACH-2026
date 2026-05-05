@@ -12,6 +12,7 @@ void main() {
       );
 
       expect(result.contentScore, 0);
+      expect(result.structureScore, 0);
       expect(result.coherenceScore, 0);
       expect(result.relevanceScore, 0);
       expect(result.grammarScore, 0);
@@ -27,6 +28,7 @@ void main() {
         topic: 'job interview communication skills',
       );
 
+      expect(result.structureScore, greaterThanOrEqualTo(75));
       expect(result.coherenceScore, greaterThanOrEqualTo(75));
       expect(result.relevanceScore, greaterThanOrEqualTo(75));
       expect(result.grammarScore, greaterThanOrEqualTo(70));

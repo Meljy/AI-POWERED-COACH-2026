@@ -484,8 +484,18 @@ class _SpeechRecordingPageState extends State<SpeechRecordingPage> {
     _timer?.cancel();
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
+      final nextElapsed = _elapsed + const Duration(seconds: 1);
+      final liveTranscript = _activeTranscriptForLiveFeedback();
+      final liveMetrics = _isSessionRunning
+          ? _calculateMetrics(liveTranscript, nextElapsed)
+          : _metrics;
       setState(() {
-        _elapsed = _elapsed + const Duration(seconds: 1);
+        _elapsed = nextElapsed;
+        if (_isSessionRunning && liveMetrics != null) {
+          _metrics = liveMetrics;
+          _currentWordCount = liveMetrics.words;
+          _pendingWordCount = liveMetrics.words;
+        }
       });
 
       if (_isSessionRunning &&
@@ -756,6 +766,7 @@ class _SpeechRecordingPageState extends State<SpeechRecordingPage> {
       'pitchScore': pitchScore,
       'paceScore': paceScore,
       'clarityScore': clarityScore,
+      'structureScore': contentAssessment.structureScore,
       'coherenceScore': contentAssessment.coherenceScore,
       'relevanceScore': contentAssessment.relevanceScore,
       'grammarScore': contentAssessment.grammarScore,
@@ -809,6 +820,7 @@ class _SpeechRecordingPageState extends State<SpeechRecordingPage> {
 
     _pendingTranscript = mergedTranscript;
     _pendingWordCount = _countWords(mergedTranscript);
+    final liveMetrics = _calculateMetrics(mergedTranscript, _elapsed);
 
     if (_isSessionRunning &&
         !_isBusy &&
@@ -827,6 +839,7 @@ class _SpeechRecordingPageState extends State<SpeechRecordingPage> {
       }
       setState(() {
         _currentWordCount = _pendingWordCount;
+        _metrics = liveMetrics;
       });
       return;
     }
@@ -840,9 +853,14 @@ class _SpeechRecordingPageState extends State<SpeechRecordingPage> {
             _currentWordCount == _pendingWordCount) {
           return;
         }
+        final refreshedMetrics = _calculateMetrics(
+          _pendingTranscript,
+          _elapsed,
+        );
         setState(() {
           _transcript = _pendingTranscript;
           _currentWordCount = _pendingWordCount;
+          _metrics = refreshedMetrics;
         });
       });
       return;
@@ -858,12 +876,23 @@ class _SpeechRecordingPageState extends State<SpeechRecordingPage> {
     setState(() {
       _transcript = _pendingTranscript;
       _currentWordCount = _pendingWordCount;
+      _metrics = liveMetrics;
     });
   }
 
   String _latestTranscript() {
     _transcriptUpdateTimer?.cancel();
     _transcriptUpdateTimer = null;
+    if (_pendingTranscript.trim().isNotEmpty) {
+      return _pendingTranscript;
+    }
+    if (_committedTranscript.trim().isNotEmpty) {
+      return _committedTranscript;
+    }
+    return _transcript;
+  }
+
+  String _activeTranscriptForLiveFeedback() {
     if (_pendingTranscript.trim().isNotEmpty) {
       return _pendingTranscript;
     }
@@ -1394,9 +1423,16 @@ class _SpeechRecordingPageState extends State<SpeechRecordingPage> {
   @override
   Widget build(BuildContext context) {
     final metrics = _metrics;
+    final activeTranscript = _activeTranscriptForLiveFeedback();
+    final visibleMetrics =
+        metrics ??
+        (_isSessionRunning
+            ? _calculateMetrics(activeTranscript, _elapsed)
+            : null);
     final analysisResult = _analysisResult;
     final hasTopic = _topicController.text.trim().isNotEmpty;
     final normalizedTopic = _topicController.text.trim().toLowerCase();
+    final liveFillers = _extractTopFillers(activeTranscript, limit: 3);
     final statusCardTranscriptPreview = !_showLiveTranscript
         ? 'Live transcript is off in Settings.'
         : _transcript.trim().isEmpty
@@ -1561,56 +1597,22 @@ class _SpeechRecordingPageState extends State<SpeechRecordingPage> {
                   label: const Text('Reset'),
                 ),
               ),
-              if (metrics != null) ...[
+              if (visibleMetrics != null) ...[
                 const SizedBox(height: 6),
                 Text(
-                  'Quick Delivery Feedback',
+                  _isSessionRunning
+                      ? 'Real-Time Delivery Feedback'
+                      : 'Quick Delivery Feedback',
                   style: Theme.of(context).textTheme.titleLarge?.copyWith(
                     color: const Color(0xFF123B5C),
                     fontWeight: FontWeight.w700,
                   ),
                 ),
                 const SizedBox(height: 10),
-                LayoutBuilder(
-                  builder: (context, constraints) {
-                    final cardAspectRatio = constraints.maxWidth < 360
-                        ? 1.05
-                        : constraints.maxWidth < 420
-                        ? 1.18
-                        : 1.4;
-
-                    return GridView.count(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      crossAxisCount: 2,
-                      childAspectRatio: cardAspectRatio,
-                      mainAxisSpacing: 10,
-                      crossAxisSpacing: 10,
-                      children: [
-                        _MetricCard(
-                          label: 'Words',
-                          value: '${metrics.words}',
-                          icon: Icons.notes_rounded,
-                        ),
-                        _MetricCard(
-                          label: 'Pace',
-                          value: '${metrics.wordsPerMinute} WPM',
-                          hint: metrics.paceLabel,
-                          icon: Icons.speed_rounded,
-                        ),
-                        _MetricCard(
-                          label: 'Filler Words',
-                          value: '${metrics.fillerWords}',
-                          icon: Icons.hearing_disabled_rounded,
-                        ),
-                        _MetricCard(
-                          label: 'Confidence Est.',
-                          value: '${metrics.confidenceEstimate}%',
-                          icon: Icons.psychology_alt_rounded,
-                        ),
-                      ],
-                    );
-                  },
+                _RealTimeFeedbackPanel(
+                  metrics: visibleMetrics,
+                  isLive: _isSessionRunning,
+                  detectedFillers: liveFillers,
                 ),
                 const SizedBox(height: 10),
                 SizedBox(
@@ -2062,6 +2064,195 @@ class _QuickTopicChip extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _RealTimeFeedbackPanel extends StatelessWidget {
+  const _RealTimeFeedbackPanel({
+    required this.metrics,
+    required this.isLive,
+    required this.detectedFillers,
+  });
+
+  final _QuickMetrics metrics;
+  final bool isLive;
+  final List<Map<String, dynamic>> detectedFillers;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final cardAspectRatio = constraints.maxWidth < 360
+                ? 1.05
+                : constraints.maxWidth < 420
+                ? 1.18
+                : 1.4;
+
+            return GridView.count(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              crossAxisCount: 2,
+              childAspectRatio: cardAspectRatio,
+              mainAxisSpacing: 10,
+              crossAxisSpacing: 10,
+              children: [
+                _MetricCard(
+                  label: 'Words',
+                  value: '${metrics.words}',
+                  hint: isLive ? 'updates while speaking' : 'final count',
+                  icon: Icons.notes_rounded,
+                ),
+                _MetricCard(
+                  label: 'Pace',
+                  value: '${metrics.wordsPerMinute} WPM',
+                  hint: _paceCue(metrics),
+                  icon: Icons.speed_rounded,
+                ),
+                _MetricCard(
+                  label: 'Filler Cues',
+                  value: '${metrics.fillerWords}',
+                  hint: _fillerCue(metrics),
+                  icon: Icons.hearing_disabled_rounded,
+                ),
+                _MetricCard(
+                  label: 'Confidence Est.',
+                  value: '${metrics.confidenceEstimate}%',
+                  hint: _confidenceCue(metrics),
+                  icon: Icons.psychology_alt_rounded,
+                ),
+              ],
+            );
+          },
+        ),
+        const SizedBox(height: 10),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: const Color(0xFFD3E6F8)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    isLive ? Icons.bolt_rounded : Icons.task_alt_rounded,
+                    color: const Color(0xFF1E79C0),
+                    size: 20,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      isLive ? 'Immediate Delivery Insights' : 'Session Cues',
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        color: const Color(0xFF123A5B),
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              _CueLine(text: _paceCue(metrics)),
+              _CueLine(text: _fillerCue(metrics)),
+              _CueLine(text: _confidenceCue(metrics)),
+              if (detectedFillers.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: detectedFillers.map((entry) {
+                    final term = (entry['term'] as String?) ?? '';
+                    final count = (entry['count'] as num?)?.toInt() ?? 0;
+                    return Chip(
+                      avatar: const Icon(Icons.label_outline_rounded, size: 16),
+                      label: Text('$term x$count'),
+                    );
+                  }).toList(),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  String _paceCue(_QuickMetrics metrics) {
+    if (metrics.words == 0) {
+      return 'Start speaking to measure pace.';
+    }
+    if (metrics.wordsPerMinute < 110) {
+      return 'Pace is slow; speak a little faster.';
+    }
+    if (metrics.wordsPerMinute > 160) {
+      return 'Pace is fast; slow down for clarity.';
+    }
+    return 'Pace is in the target range.';
+  }
+
+  String _fillerCue(_QuickMetrics metrics) {
+    if (metrics.words == 0) {
+      return 'Filler cues appear once words are detected.';
+    }
+    if (metrics.fillerWords == 0) {
+      return 'No filler words detected yet.';
+    }
+    if (metrics.fillerWords <= 2) {
+      return 'Few filler words; keep pausing silently.';
+    }
+    return 'Many fillers detected; pause instead of saying um/uh.';
+  }
+
+  String _confidenceCue(_QuickMetrics metrics) {
+    if (metrics.words == 0) {
+      return 'Confidence estimate is waiting for speech.';
+    }
+    if (metrics.confidenceEstimate >= 80) {
+      return 'Delivery sounds controlled.';
+    }
+    return 'Use steadier starts and fewer fillers.';
+  }
+}
+
+class _CueLine extends StatelessWidget {
+  const _CueLine({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 5),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Padding(
+            padding: EdgeInsets.only(top: 5, right: 8),
+            child: Icon(
+              Icons.check_circle_outline_rounded,
+              size: 15,
+              color: Color(0xFF2378B6),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              text,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: const Color(0xFF4E6A83),
+                height: 1.35,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
