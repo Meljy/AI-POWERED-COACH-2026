@@ -132,6 +132,16 @@ class _DashboardContent extends StatelessWidget {
                 ),
                 const SizedBox(height: 18),
                 Text(
+                  'Key Features',
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    color: const Color(0xFF103A5C),
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                _KeyFeaturesSection(isWide: isWide),
+                const SizedBox(height: 18),
+                Text(
                   'Quick Actions',
                   style: Theme.of(context).textTheme.titleLarge?.copyWith(
                     color: const Color(0xFF103A5C),
@@ -566,6 +576,159 @@ class _MiniStatCard extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _KeyFeature {
+  const _KeyFeature({
+    required this.icon,
+    required this.title,
+    required this.description,
+    required this.route,
+  });
+
+  final IconData icon;
+  final String title;
+  final String description;
+  final String route;
+}
+
+const _keyFeatures = [
+  _KeyFeature(
+    icon: Icons.record_voice_over_rounded,
+    title: 'Real-Time Feedback',
+    description:
+        'Immediate delivery insights while speaking, including live transcript, words, pace, and filler cues.',
+    route: '/recording',
+  ),
+  _KeyFeature(
+    icon: Icons.analytics_outlined,
+    title: 'Speech Analysis',
+    description:
+        'Detailed review of tone, pitch, pace, and clarity after each speaking session.',
+    route: '/recording',
+  ),
+  _KeyFeature(
+    icon: Icons.fact_check_outlined,
+    title: 'Content Assessment',
+    description:
+        'Evaluation of structure, coherence, relevance, grammar, and effectiveness with suggestions.',
+    route: '/recording',
+  ),
+  _KeyFeature(
+    icon: Icons.timeline_rounded,
+    title: 'Progress Tracking',
+    description:
+        'Visual score trends and session history to monitor improvement over time.',
+    route: '/progress',
+  ),
+  _KeyFeature(
+    icon: Icons.auto_awesome_rounded,
+    title: 'Personalized Feedback',
+    description:
+        'Tailored coaching based on strengths, weak points, communication style, and goals.',
+    route: '/recommendations',
+  ),
+];
+
+class _KeyFeaturesSection extends StatelessWidget {
+  const _KeyFeaturesSection({required this.isWide});
+
+  final bool isWide;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!isWide) {
+      return Column(
+        children: _keyFeatures.map((feature) {
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: _KeyFeatureCard(feature: feature),
+          );
+        }).toList(),
+      );
+    }
+
+    return GridView.count(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      crossAxisCount: 2,
+      mainAxisSpacing: 12,
+      crossAxisSpacing: 12,
+      childAspectRatio: 2.45,
+      children: _keyFeatures.map((feature) {
+        return _KeyFeatureCard(feature: feature);
+      }).toList(),
+    );
+  }
+}
+
+class _KeyFeatureCard extends StatelessWidget {
+  const _KeyFeatureCard({required this.feature});
+
+  final _KeyFeature feature;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        onTap: () {
+          context.push(feature.route);
+        },
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: const Color(0xFFD3E8FB)),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEAF6F1),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(feature.icon, color: const Color(0xFF25725B)),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      feature.title,
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        color: const Color(0xFF143A58),
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      feature.description,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: const Color(0xFF55728D),
+                        height: 1.35,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              const Icon(Icons.chevron_right_rounded, color: Color(0xFF6E8BA3)),
+            ],
+          ),
+        ),
       ),
     );
   }

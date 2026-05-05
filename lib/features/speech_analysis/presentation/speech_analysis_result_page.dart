@@ -15,6 +15,20 @@ class SpeechAnalysisResultPage extends StatelessWidget {
     final words = (result['words'] as num?)?.toInt() ?? 0;
     final wpm = (result['wordsPerMinute'] as num?)?.toInt() ?? 0;
     final fillerWords = (result['fillerWords'] as num?)?.toInt() ?? 0;
+    final paceScore =
+        (result['paceScore'] as num?)?.toInt() ?? _paceScoreFromWpm(wpm);
+    final toneScore = ((result['toneScore'] as num?)?.toInt() ?? confidence)
+        .clamp(0, 100)
+        .toInt();
+    final pitchScore =
+        ((result['pitchScore'] as num?)?.toInt() ?? deliveryScore)
+            .clamp(0, 100)
+            .toInt();
+    final clarityScore =
+        ((result['clarityScore'] as num?)?.toInt() ??
+                ((deliveryScore + confidence) / 2).round())
+            .clamp(0, 100)
+            .toInt();
     final coherenceScore = (result['coherenceScore'] as num?)?.toInt() ?? 0;
     final relevanceScore = (result['relevanceScore'] as num?)?.toInt() ?? 0;
     final grammarScore = (result['grammarScore'] as num?)?.toInt() ?? 0;
@@ -83,6 +97,52 @@ class SpeechAnalysisResultPage extends StatelessWidget {
                       value: '$fillerWords',
                       icon: Icons.hearing_disabled_rounded,
                     ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'Speech Analysis',
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  color: const Color(0xFF123B5C),
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Tone and pitch are transcript-based estimates for now; pace and clarity use delivery metrics.',
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: const Color(0xFF5A7792)),
+              ),
+              const SizedBox(height: 10),
+              GridView.count(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                crossAxisCount: 2,
+                childAspectRatio: 1.8,
+                mainAxisSpacing: 10,
+                crossAxisSpacing: 10,
+                children: [
+                  _AssessmentMetricCard(
+                    label: 'Tone',
+                    score: toneScore,
+                    icon: Icons.record_voice_over_outlined,
+                  ),
+                  _AssessmentMetricCard(
+                    label: 'Pitch',
+                    score: pitchScore,
+                    icon: Icons.multitrack_audio_rounded,
+                  ),
+                  _AssessmentMetricCard(
+                    label: 'Pace',
+                    score: paceScore,
+                    icon: Icons.speed_rounded,
+                  ),
+                  _AssessmentMetricCard(
+                    label: 'Clarity',
+                    score: clarityScore,
+                    icon: Icons.hearing_rounded,
                   ),
                 ],
               ),
@@ -262,6 +322,19 @@ class SpeechAnalysisResultPage extends StatelessWidget {
       entries.add(_DetectedFiller(term: term, count: count));
     }
     return entries;
+  }
+
+  static int _paceScoreFromWpm(int wpm) {
+    if (wpm >= 110 && wpm <= 160) {
+      return 95;
+    }
+    if (wpm >= 90 && wpm <= 180) {
+      return 80;
+    }
+    if (wpm >= 70 && wpm <= 200) {
+      return 65;
+    }
+    return wpm == 0 ? 0 : 50;
   }
 }
 

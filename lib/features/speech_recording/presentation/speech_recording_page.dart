@@ -646,12 +646,24 @@ class _SpeechRecordingPageState extends State<SpeechRecordingPage> {
       topic: _topicController.text.trim(),
     );
     final paceScore = _paceScore(metrics.wordsPerMinute);
-    final fillerPenalty = (metrics.fillerWords * 5).clamp(0, 35);
-    final fillerScore = (100 - fillerPenalty).toInt();
+    final toneScore = _toneScore(
+      transcript,
+      contentAssessment: contentAssessment,
+      confidenceEstimate: metrics.confidenceEstimate,
+    );
+    final pitchScore = _pitchScore(transcript);
+    final clarityScore = _clarityScore(
+      words: metrics.words,
+      fillerWords: metrics.fillerWords,
+      grammarScore: contentAssessment.grammarScore,
+      paceScore: paceScore,
+    );
     final deliveryScore =
-        ((paceScore * 0.4) +
-                (fillerScore * 0.35) +
-                (metrics.confidenceEstimate * 0.25))
+        ((paceScore * 0.28) +
+                (clarityScore * 0.32) +
+                (toneScore * 0.18) +
+                (pitchScore * 0.10) +
+                (metrics.confidenceEstimate * 0.12))
             .round()
             .clamp(0, 100)
             .toInt();
@@ -699,6 +711,34 @@ class _SpeechRecordingPageState extends State<SpeechRecordingPage> {
       );
     }
 
+    if (toneScore >= 75) {
+      strengths.add('Your tone reads as confident and topic-focused.');
+    } else {
+      improvements.add(
+        'Use a stronger opening and more purposeful word choices to improve tone.',
+      );
+    }
+
+    if (pitchScore >= 75) {
+      strengths.add(
+        'Your delivery shows good emphasis and pitch variation cues.',
+      );
+    } else {
+      improvements.add(
+        'Vary emphasis on key words and pause before important ideas for better pitch expression.',
+      );
+    }
+
+    if (clarityScore >= 75) {
+      strengths.add(
+        'Your clarity is supported by readable phrasing and controlled delivery.',
+      );
+    } else {
+      improvements.add(
+        'Improve clarity by reducing fillers, using complete sentences, and keeping pace steady.',
+      );
+    }
+
     if (strengths.isEmpty) {
       strengths.add('You completed the speaking session successfully.');
     }
@@ -712,6 +752,10 @@ class _SpeechRecordingPageState extends State<SpeechRecordingPage> {
       'overallScore': overallScore,
       'deliveryScore': deliveryScore,
       'contentScore': contentScore,
+      'toneScore': toneScore,
+      'pitchScore': pitchScore,
+      'paceScore': paceScore,
+      'clarityScore': clarityScore,
       'coherenceScore': contentAssessment.coherenceScore,
       'relevanceScore': contentAssessment.relevanceScore,
       'grammarScore': contentAssessment.grammarScore,
@@ -842,6 +886,70 @@ class _SpeechRecordingPageState extends State<SpeechRecordingPage> {
     return 50;
   }
 
+  int _toneScore(
+    String transcript, {
+    required ContentAssessmentResult contentAssessment,
+    required int confidenceEstimate,
+  }) {
+    if (transcript.trim().isEmpty) {
+      return 0;
+    }
+
+    final score =
+        ((contentAssessment.relevanceScore * 0.32) +
+                (contentAssessment.effectivenessScore * 0.28) +
+                (contentAssessment.coherenceScore * 0.18) +
+                (confidenceEstimate * 0.22))
+            .round();
+    return score.clamp(0, 100).toInt();
+  }
+
+  int _pitchScore(String transcript) {
+    final normalized = transcript.trim();
+    if (normalized.isEmpty) {
+      return 0;
+    }
+
+    final sentences = _splitMetricSentences(normalized);
+    final sentenceLengths = sentences.map(_countWords).toList();
+    final averageLength = sentenceLengths.isEmpty
+        ? 0.0
+        : sentenceLengths.reduce((a, b) => a + b) / sentenceLengths.length;
+    final lengthSpread = sentenceLengths.isEmpty
+        ? 0.0
+        : sentenceLengths
+                  .map((length) => (length - averageLength).abs().toDouble())
+                  .fold<double>(0.0, (total, value) => total + value) /
+              sentenceLengths.length;
+    final expressiveMarks = RegExp(r'[!?]').allMatches(normalized).length;
+    final commaPauses = RegExp(r'[,;:]').allMatches(normalized).length;
+
+    final sentenceVariety = (lengthSpread * 8).round().clamp(0, 30);
+    final emphasis = (expressiveMarks * 8).clamp(0, 18);
+    final pauseControl = (commaPauses * 4).clamp(0, 22);
+    final sentenceBase = (sentences.length * 6).clamp(0, 20);
+    final score = 30 + sentenceBase + sentenceVariety + emphasis + pauseControl;
+    return score.clamp(0, 100).toInt();
+  }
+
+  int _clarityScore({
+    required int words,
+    required int fillerWords,
+    required int grammarScore,
+    required int paceScore,
+  }) {
+    if (words == 0) {
+      return 0;
+    }
+
+    final fillerRatio = fillerWords / words;
+    final fillerScore = (100 - (fillerRatio * 220)).round().clamp(45, 100);
+    final score =
+        ((grammarScore * 0.42) + (paceScore * 0.30) + (fillerScore * 0.28))
+            .round();
+    return score.clamp(0, 100).toInt();
+  }
+
   int _countWords(String text) {
     final trimmed = text.trim();
     if (trimmed.isEmpty) {
@@ -851,6 +959,14 @@ class _SpeechRecordingPageState extends State<SpeechRecordingPage> {
       r"[A-Za-zÀ-ÖØ-öø-ÿĀ-ž]+(?:['-][A-Za-zÀ-ÖØ-öø-ÿĀ-ž]+)*|\d+",
     ).allMatches(trimmed);
     return tokens.length;
+  }
+
+  List<String> _splitMetricSentences(String text) {
+    return text
+        .split(RegExp(r'[.!?]+'))
+        .map((part) => part.trim())
+        .where((part) => part.isNotEmpty)
+        .toList(growable: false);
   }
 
   int _countFillerWords(String text) {

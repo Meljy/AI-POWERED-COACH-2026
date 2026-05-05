@@ -38,6 +38,10 @@ class SpeechSessionPersistenceService {
     final fillerWords = (analysis['fillerWords'] as num?)?.toInt() ?? 0;
     final confidenceEstimate =
         (analysis['confidenceEstimate'] as num?)?.toInt() ?? 0;
+    final toneScore = (analysis['toneScore'] as num?)?.toInt() ?? 0;
+    final pitchScore = (analysis['pitchScore'] as num?)?.toInt() ?? 0;
+    final paceScore = (analysis['paceScore'] as num?)?.toInt() ?? 0;
+    final clarityScore = (analysis['clarityScore'] as num?)?.toInt() ?? 0;
     final paceLabel = (analysis['paceLabel'] as String?) ?? '';
 
     await sessionRef.set({
@@ -50,6 +54,10 @@ class SpeechSessionPersistenceService {
       'wordsPerMinute': wordsPerMinute,
       'fillerWords': fillerWords,
       'confidenceEstimate': confidenceEstimate,
+      'toneScore': toneScore,
+      'pitchScore': pitchScore,
+      'paceScore': paceScore,
+      'clarityScore': clarityScore,
       'paceLabel': paceLabel,
       'createdAt': createdAt,
     });
@@ -66,6 +74,10 @@ class SpeechSessionPersistenceService {
           'overallScore': analysis['overallScore'],
           'deliveryScore': analysis['deliveryScore'],
           'contentScore': analysis['contentScore'],
+          'toneScore': toneScore,
+          'pitchScore': pitchScore,
+          'paceScore': paceScore,
+          'clarityScore': clarityScore,
           'coherenceScore': analysis['coherenceScore'],
           'relevanceScore': analysis['relevanceScore'],
           'grammarScore': analysis['grammarScore'],
@@ -137,6 +149,9 @@ class SpeechSessionPersistenceService {
     final grammar = (analysis['grammarScore'] as num?)?.toInt() ?? 0;
     final contentScore = (analysis['contentScore'] as num?)?.toInt() ?? 0;
     final confidence = (analysis['confidenceEstimate'] as num?)?.toInt() ?? 0;
+    final clarityScore = (analysis['clarityScore'] as num?)?.toInt() ?? 0;
+    final toneScore = (analysis['toneScore'] as num?)?.toInt() ?? 0;
+    final pitchScore = (analysis['pitchScore'] as num?)?.toInt() ?? 0;
 
     final items = <Map<String, dynamic>>[];
 
@@ -232,6 +247,48 @@ class SpeechSessionPersistenceService {
           'Take one deep breath before speaking.',
           'Start with a strong opening sentence.',
           'Practice in front of mirror for 2 minutes.',
+        ],
+      });
+    }
+
+    if (toneScore > 0 && toneScore < 75) {
+      items.add({
+        'category': 'tone',
+        'priority': 'medium',
+        'title': 'Strengthen Speaking Tone',
+        'message': 'Your tone can sound more purposeful and topic-focused.',
+        'actionSteps': const [
+          'Start with one confident opening sentence.',
+          'Use direct words instead of vague phrases.',
+          'End each response with a clear takeaway.',
+        ],
+      });
+    }
+
+    if (pitchScore > 0 && pitchScore < 75) {
+      items.add({
+        'category': 'pitch',
+        'priority': 'low',
+        'title': 'Add Pitch Variation',
+        'message': 'Your delivery can use more emphasis and vocal variety.',
+        'actionSteps': const [
+          'Stress important words in each sentence.',
+          'Pause before major points.',
+          'Practice one response with rising and falling emphasis.',
+        ],
+      });
+    }
+
+    if (clarityScore > 0 && clarityScore < 75) {
+      items.add({
+        'category': 'clarity',
+        'priority': 'high',
+        'title': 'Improve Clarity',
+        'message': 'Clearer phrasing will make your message easier to follow.',
+        'actionSteps': const [
+          'Reduce fillers and repeated words.',
+          'Use shorter sentence groups.',
+          'Keep pace steady between 110 and 160 WPM.',
         ],
       });
     }

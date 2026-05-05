@@ -90,6 +90,17 @@ class PersonalizedFeedbackEngine {
           .map((e) => (e['confidenceEstimate'] as num?)?.toDouble() ?? 0)
           .toList(),
     );
+    final avgTone = _average(
+      sessions.map((e) => (e['toneScore'] as num?)?.toDouble() ?? 0).toList(),
+    );
+    final avgPitch = _average(
+      sessions.map((e) => (e['pitchScore'] as num?)?.toDouble() ?? 0).toList(),
+    );
+    final avgClarity = _average(
+      sessions
+          .map((e) => (e['clarityScore'] as num?)?.toDouble() ?? 0)
+          .toList(),
+    );
     final avgCoherence = _average(
       sessions
           .map((e) => (e['coherenceScore'] as num?)?.toDouble() ?? 0)
@@ -235,6 +246,72 @@ class PersonalizedFeedbackEngine {
           ],
         ),
       );
+    }
+
+    if (avgTone > 0) {
+      if (avgTone >= 75) {
+        strengths.add('Your tone is becoming more purposeful and focused.');
+      } else {
+        focusAreas.add('Strengthen tone with clearer, more confident wording.');
+        recommendations.add(
+          const PersonalizedRecommendation(
+            category: 'tone',
+            priority: 'medium',
+            title: 'Tone Control Practice',
+            message:
+                'Use stronger word choices and a clear closing idea to improve tone.',
+            actionSteps: [
+              'Start with one direct opening sentence.',
+              'Replace vague phrases with specific examples.',
+              'End with one clear takeaway.',
+            ],
+          ),
+        );
+      }
+    }
+
+    if (avgPitch > 0) {
+      if (avgPitch >= 75) {
+        strengths.add('Your speech shows useful pitch and emphasis cues.');
+      } else {
+        focusAreas.add('Add more pitch variation and emphasis.');
+        recommendations.add(
+          const PersonalizedRecommendation(
+            category: 'pitch',
+            priority: 'low',
+            title: 'Pitch Variation Drill',
+            message:
+                'Vary emphasis and pauses so important points sound more expressive.',
+            actionSteps: [
+              'Underline three key words before speaking.',
+              'Raise emphasis on key words, then pause.',
+              'Record again and compare the transcript flow.',
+            ],
+          ),
+        );
+      }
+    }
+
+    if (avgClarity > 0) {
+      if (avgClarity >= 75) {
+        strengths.add('Your phrasing is clear and easy to follow.');
+      } else {
+        focusAreas.add('Improve clarity by reducing fillers and repetition.');
+        recommendations.add(
+          const PersonalizedRecommendation(
+            category: 'clarity',
+            priority: 'high',
+            title: 'Clarity Builder',
+            message:
+                'Cleaner phrasing will make your message easier to understand.',
+            actionSteps: [
+              'Use shorter sentence groups.',
+              'Pause silently instead of using fillers.',
+              'Keep pace steady between 110 and 160 WPM.',
+            ],
+          ),
+        );
+      }
     }
 
     if (recommendations.isEmpty) {
